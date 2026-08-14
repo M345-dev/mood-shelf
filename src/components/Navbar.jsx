@@ -1,7 +1,8 @@
 import React from "react";
-import { Home, Compass, Bookmark, User, Sun, Moon } from "lucide-react";
+import { Home, Compass, Bookmark, User } from "lucide-react";
+import { motion } from "motion/react";
 
-export default function Navbar({ currentPage, setCurrentPage, theme, toggleTheme, user }) {
+export default function Navbar({ currentPage, setCurrentPage }) {
   const navItems = [
     { id: "home", label: "Home", icon: Home },
     { id: "discover", label: "Discover", icon: Compass },
@@ -14,7 +15,7 @@ export default function Navbar({ currentPage, setCurrentPage, theme, toggleTheme
       {/* Desktop Navbar */}
       <header className="desktop-navbar">
         <div className="desktop-nav-content">
-          <div className="logo logo-animated" onClick={() => setCurrentPage("home")} style={{ cursor: "pointer" }}>
+          <button className="logo logo-animated logo-button" onClick={() => setCurrentPage("home")}>
             <svg className="logo-icon floating-element" viewBox="0 0 24 24" fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z" />
               <path d="M6 6h10" />
@@ -22,7 +23,7 @@ export default function Navbar({ currentPage, setCurrentPage, theme, toggleTheme
             </svg>
             <span className="font-serif">MoodShelf</span>
             <span className="logo-sparkle">✨</span>
-          </div>
+          </button>
 
           <nav className="desktop-nav-links">
             {navItems.map((item) => {
@@ -33,20 +34,12 @@ export default function Navbar({ currentPage, setCurrentPage, theme, toggleTheme
                   onClick={() => setCurrentPage(item.id)}
                   className={`nav-link ${currentPage === item.id ? "active" : ""}`}
                 >
+                  {currentPage === item.id && <motion.span layoutId="desktop-nav-pill" className="nav-active-pill" />}
                   <Icon size={18} className="nav-icon-anim" />
                   <span>{item.label}</span>
                 </button>
               );
             })}
-
-            {/* Theme Toggle */}
-            <button
-              onClick={toggleTheme}
-              className="theme-switch-btn nav-theme-toggle"
-              title={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
-            >
-              {theme === "dark" ? <Sun size={20} className="sun-icon-spin" /> : <Moon size={20} className="moon-icon-bounce" />}
-            </button>
           </nav>
         </div>
       </header>
@@ -62,20 +55,12 @@ export default function Navbar({ currentPage, setCurrentPage, theme, toggleTheme
               className={`mobile-nav-link ${currentPage === item.id ? "active" : ""}`}
               style={{ background: "none", border: "none", cursor: "pointer" }}
             >
+              {currentPage === item.id && <motion.span layoutId="mobile-nav-pill" className="mobile-active-pill" />}
               <Icon />
               <span>{item.label}</span>
             </button>
           );
         })}
-        {/* Mobile Theme Toggle in bar */}
-        <button
-          onClick={toggleTheme}
-          className="mobile-nav-link"
-          style={{ background: "none", border: "none", cursor: "pointer" }}
-        >
-          {theme === "dark" ? <Sun /> : <Moon />}
-          <span>Theme</span>
-        </button>
       </nav>
     </>
   );

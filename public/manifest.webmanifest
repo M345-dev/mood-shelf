@@ -1,0 +1,18 @@
+{
+  "name": "MoodShelf — Books for your mood",
+  "short_name": "MoodShelf",
+  "description": "Private, mood-aware book recommendations that learn your reading rhythm.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#12101A",
+  "theme_color": "#211B2D",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/moodshelf-mark.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

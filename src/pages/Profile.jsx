@@ -1,153 +1,150 @@
-import React, { useState, useEffect } from "react";
-import { LogOut, User, Compass, History, Key, CheckCircle, ShieldAlert } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { BarChart3, Edit3, History, Key, LogOut, MoonStar, ShieldCheck, Sparkles, Target } from "lucide-react";
 import { db } from "../utils/db";
 
-export default function Profile({ user, onLogout, onAuthRedirect, refreshTrigger }) {
+const AVATARS = ["🌙", "📚", "🦉", "✨", "☕", "🌿"];
+
+export default function Profile({ user, onLogout, onAuthRedirect, refreshTrigger, onProfileChanged }) {
   const [history, setHistory] = useState([]);
   const [stats, setStats] = useState({ savedCount: 0, ratedCount: 0 });
+  const [profile, setProfile] = useState(db.getReaderProfile());
+  const [draft, setDraft] = useState(profile);
+  const [editing, setEditing] = useState(false);
+  const [insights, setInsights] = useState(db.getRoutineInsights());
 
   useEffect(() => {
-    // Fetch user stats & history
-    const saved = db.getSavedBooks();
-    const rated = db.getRatings();
-    const hist = db.getHistory();
-    
-    // Sort history by date descending
-    hist.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-
-    setStats({
-      savedCount: saved.length,
-      ratedCount: rated.length
-    });
-    setHistory(hist.slice(0, 5)); // Show last 5 searches
+    const hist = [...db.getHistory()].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+    const nextProfile = db.getReaderProfile();
+    setStats({ savedCount: db.getSavedBooks().length, ratedCount: db.getRatings().length });
+    setHistory(hist.slice(0, 5));
+    setProfile(nextProfile);
+    setDraft(nextProfile);
+    setInsights(db.getRoutineInsights());
   }, [user, refreshTrigger]);
 
-  const formatDate = (dateStr) => {
-    const d = new Date(dateStr);
-    return d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+  const saveProfile = (event) => {
+    event.preventDefault();
+    const saved = db.updateReaderProfile({
+      display_name: draft.display_name.trim() || "Guest Reader",
+      avatar_emoji: draft.avatar_emoji,
+      reading_goal: Math.max(1, Number(draft.reading_goal) || 1),
+      preferred_session: draft.preferred_session
+    });
+    setProfile(saved);
+    setDraft(saved);
+    setEditing(false);
+    onProfileChanged?.();
   };
 
-  const formatRelativeTime = (dateStr) => {
-    const now = new Date();
-    const past = new Date(dateStr);
-    const diffMs = now - past;
-    const diffMins = Math.floor(diffMs / 60000);
-    const diffHrs = Math.floor(diffMins / 6000);
-    
-    if (diffMins < 1) return "Just now";
-    if (diffMins < 60) return `${diffMins}m ago`;
-    if (diffHrs < 24) return `${diffHrs}h ago`;
-    return formatDate(dateStr);
+  const relativeTime = (dateStr) => {
+    const minutes = Math.floor((Date.now() - new Date(dateStr)) / 60000);
+    if (minutes < 1) return "Just now";
+    if (minutes < 60) return `${minutes}m ago`;
+    if (minutes < 1440) return `${Math.floor(minutes / 60)}h ago`;
+    return new Date(dateStr).toLocaleDateString(undefined, { month: "short", day: "numeric" });
   };
 
   return (
-    <div className="animate-fade-in">
-      {user ? (
-        // Authenticated Profile View
-        <div>
-          <div className="profile-card">
-            <div className="profile-avatar flex-center">
-              {user.name.charAt(0).toUpperCase()}
-            </div>
-            <h2 className="font-serif" style={{ fontSize: "1.8rem", marginBottom: "4px" }}>{user.name}</h2>
-            <p style={{ color: "var(--text-secondary)", fontSize: "0.95rem", marginBottom: "20px" }}>{user.email}</p>
-            
-            <div style={{ display: "flex", justifyContent: "center", gap: "24px", margin: "16px 0", borderTop: "1px solid var(--border-color)", borderBottom: "1px solid var(--border-color)", padding: "16px 0" }}>
-              <div style={{ textAlign: "center" }}>
-                <div style={{ fontSize: "1.5rem", fontWeight: "700", color: "var(--accent-color)" }}>{stats.savedCount}</div>
-                <div style={{ fontSize: "0.8rem", color: "var(--text-secondary)", textTransform: "uppercase", fontWeight: "600" }}>Saved</div>
-              </div>
-              <div style={{ textAlign: "center" }}>
-                <div style={{ fontSize: "1.5rem", fontWeight: "700", color: "var(--accent-color)" }}>{stats.ratedCount}</div>
-                <div style={{ fontSize: "0.8rem", color: "var(--text-secondary)", textTransform: "uppercase", fontWeight: "600" }}>Feedback</div>
-              </div>
-            </div>
-
-            <p style={{ fontSize: "0.8rem", color: "var(--text-tertiary)", marginBottom: "24px" }}>
-              Reading lounge companion since {formatDate(user.created_at)}
-            </p>
-
-            <button onClick={onLogout} className="btn btn-secondary" style={{ padding: "8px 20px", fontSize: "0.9rem" }}>
-              <LogOut size={16} />
-              <span>Log Out</span>
-            </button>
-          </div>
+    <div className="profile-page">
+      <section className="profile-hero glass-panel">
+        <div className="profile-avatar-large" aria-hidden="true">{profile.avatar_emoji}</div>
+        <div className="profile-identity">
+          <span className="eyebrow"><Sparkles size={14} /> Reader profile</span>
+          <h1>{profile.display_name}</h1>
+          <p>{user?.email || "Private guest profile on this device"}</p>
         </div>
-      ) : (
-        // Anonymous/Guest Profile View
-        <div className="profile-card" style={{ padding: "36px 24px" }}>
-          <div className="profile-avatar flex-center" style={{ backgroundColor: "#FAF0E6", color: "#D2B48C" }}>
-            ?
-          </div>
-          <h2 className="font-serif" style={{ fontSize: "1.8rem", marginBottom: "8px" }}>Guest Shelf</h2>
-          
-          <div className="why-matches-box flex-center" style={{ borderLeft: "3px solid #D2B48C", backgroundColor: "var(--bg-input)", padding: "16px 20px", textAlign: "left", gap: "12px", marginBottom: "24px" }}>
-            <ShieldAlert size={28} style={{ color: "#D2B48C", flexShrink: 0 }} />
-            <div style={{ fontSize: "0.9rem", color: "var(--text-secondary)", lineHeight: "1.4" }}>
-              <strong>Guest browsing mode.</strong> Your saved books and recommendation history are saved locally on this browser. Sign in or register to sync your library across devices.
-            </div>
-          </div>
+        <button className="btn btn-secondary profile-edit-button" onClick={() => setEditing(value => !value)}>
+          <Edit3 size={16} /> {editing ? "Close" : "Edit profile"}
+        </button>
+      </section>
 
-          <div style={{ display: "flex", justifyContent: "center", gap: "24px", marginBottom: "28px" }}>
-            <div style={{ textAlign: "center" }}>
-              <div style={{ fontSize: "1.5rem", fontWeight: "700", color: "var(--text-secondary)" }}>{stats.savedCount}</div>
-              <div style={{ fontSize: "0.8rem", color: "var(--text-tertiary)", textTransform: "uppercase", fontWeight: "600" }}>Saved</div>
-            </div>
-            <div style={{ textAlign: "center" }}>
-              <div style={{ fontSize: "1.5rem", fontWeight: "700", color: "var(--text-secondary)" }}>{stats.ratedCount}</div>
-              <div style={{ fontSize: "0.8rem", color: "var(--text-tertiary)", textTransform: "uppercase", fontWeight: "600" }}>Feedback</div>
-            </div>
+      {editing && (
+        <form className="profile-editor glass-panel" onSubmit={saveProfile}>
+          <div className="avatar-picker" aria-label="Choose an avatar">
+            {AVATARS.map(emoji => (
+              <button
+                type="button"
+                key={emoji}
+                className={draft.avatar_emoji === emoji ? "active" : ""}
+                onClick={() => setDraft(current => ({ ...current, avatar_emoji: emoji }))}
+                aria-label={`Use ${emoji} avatar`}
+              >{emoji}</button>
+            ))}
           </div>
-
-          <div style={{ display: "flex", gap: "12px", justifyContent: "center" }}>
-            <button onClick={() => onAuthRedirect("login")} className="btn btn-primary" style={{ padding: "10px 20px", fontSize: "0.9rem" }}>
-              <Key size={16} />
-              <span>Log In</span>
-            </button>
-            <button onClick={() => onAuthRedirect("signup")} className="btn btn-secondary" style={{ padding: "10px 20px", fontSize: "0.9rem" }}>
-              <span>Register</span>
-            </button>
-          </div>
-        </div>
+          <label className="form-group">
+            <span className="form-label">Display name</span>
+            <input className="form-input" value={draft.display_name} onChange={event => setDraft(current => ({ ...current, display_name: event.target.value }))} />
+          </label>
+          <label className="form-group">
+            <span className="form-label">Books per month</span>
+            <input className="form-input" type="number" min="1" max="30" value={draft.reading_goal} onChange={event => setDraft(current => ({ ...current, reading_goal: event.target.value }))} />
+          </label>
+          <label className="form-group">
+            <span className="form-label">Preferred reading time</span>
+            <select className="form-input" value={draft.preferred_session} onChange={event => setDraft(current => ({ ...current, preferred_session: event.target.value }))}>
+              <option>Morning</option><option>Afternoon</option><option>Evening</option><option>Night</option>
+            </select>
+          </label>
+          <button className="btn btn-primary" type="submit">Save profile</button>
+        </form>
       )}
 
-      {/* History List */}
-      <div>
-        <div className="flex-center" style={{ justifyContent: "flex-start", gap: "8px", marginBottom: "20px", borderBottom: "1px solid var(--border-color)", paddingBottom: "8px" }}>
-          <History size={18} style={{ color: "var(--accent-color)" }} />
-          <h3 className="font-serif" style={{ fontSize: "1.3rem" }}>Recent Discoveries</h3>
-        </div>
+      <section className="profile-stat-grid">
+        <div className="insight-card glass-panel"><Target /><strong>{profile.reading_goal}</strong><span>books / month</span></div>
+        <div className="insight-card glass-panel"><MoonStar /><strong>{profile.preferred_session}</strong><span>preferred session</span></div>
+        <div className="insight-card glass-panel"><BarChart3 /><strong>{stats.savedCount}</strong><span>books saved</span></div>
+        <div className="insight-card glass-panel"><Sparkles /><strong>{stats.ratedCount}</strong><span>taste signals</span></div>
+      </section>
 
-        {history.length > 0 ? (
+      <section className="taste-panel glass-panel">
+        <div className="section-heading-row">
+          <div>
+            <span className="eyebrow"><ShieldCheck size={14} /> Private learning</span>
+            <h2 className="section-title">Your reading rhythm</h2>
+          </div>
+          <span className="learning-badge">{insights.confidence} confidence</span>
+        </div>
+        <div className="taste-sentence">
+          You tend to browse in the <strong>{insights.activePeriod}</strong>, reach for <strong>{insights.favoriteMood.toLowerCase()}</strong> moods,
+          and respond to <strong>{insights.favoriteExperience.toLowerCase()}</strong> experiences.
+        </div>
+        <p className="privacy-note"><ShieldCheck size={15} /> Built from {insights.eventCount} on-device interactions. Nothing is uploaded.</p>
+      </section>
+
+      <section className="history-panel glass-panel">
+        <div className="section-heading-row compact">
+          <div className="history-title"><History size={18} /><h2>Recent discoveries</h2></div>
+          <span>{insights.activeDays} active day{insights.activeDays === 1 ? "" : "s"}</span>
+        </div>
+        {history.length ? (
           <div className="history-list">
-            {history.map((entry) => (
+            {history.map(entry => (
               <div key={entry.id} className="history-item">
-                <div>
-                  <div style={{ fontWeight: "600", fontSize: "0.95rem" }}>
-                    Recommendation Path
-                  </div>
-                  <div className="history-tags">
-                    <span className="tag">{entry.mood}</span>
-                    <span className="tag accent">{entry.experience}</span>
-                    <span className="tag">{entry.reading_level}</span>
-                    <span className="tag">{entry.book_type}</span>
-                  </div>
+                <div className="history-tags">
+                  <span className="tag">{entry.mood}</span>
+                  <span className="tag accent">{entry.experience}</span>
+                  <span className="tag">{entry.book_type}</span>
                 </div>
-                <div className="history-date">
-                  {formatRelativeTime(entry.created_at)}
-                </div>
+                <time>{relativeTime(entry.created_at)}</time>
               </div>
             ))}
           </div>
+        ) : <p className="empty-inline">Your mood paths will appear here after your first match.</p>}
+      </section>
+
+      <section className="account-panel glass-panel">
+        {user ? (
+          <button onClick={onLogout} className="btn btn-secondary"><LogOut size={16} /> Log out</button>
         ) : (
-          <div className="text-center" style={{ padding: "30px 20px", color: "var(--text-tertiary)" }}>
-            <p style={{ fontSize: "0.95rem" }}>No search history recorded yet.</p>
-            <button onClick={() => onAuthRedirect("discover")} className="btn-text" style={{ color: "var(--accent-color)", marginTop: "8px", fontWeight: "600" }}>
-              Take the mood quiz
-            </button>
-          </div>
+          <>
+            <p>Create a local account to separate profiles for readers who share this device.</p>
+            <div className="account-actions">
+              <button onClick={() => onAuthRedirect("login")} className="btn btn-primary"><Key size={16} /> Log in</button>
+              <button onClick={() => onAuthRedirect("signup")} className="btn btn-secondary">Create account</button>
+            </div>
+          </>
         )}
-      </div>
+      </section>
     </div>
   );
 }

@@ -1,44 +1,97 @@
-import React from "react";
-import { Compass, Bookmark } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { Bookmark, Clock3, Compass, ShieldCheck, Sparkles } from "lucide-react";
+import { motion } from "motion/react";
+import BookCover from "../components/BookCover";
+import { db } from "../utils/db";
+import { getAutomaticRecommendations } from "../utils/recommend";
 
-export default function Home({ onFindBook, onViewSaved }) {
+export default function Home({ onFindBook, onViewSaved, onSelectBook, refreshTrigger }) {
+  const [suggestions, setSuggestions] = useState([]);
+  const [insights, setInsights] = useState(db.getRoutineInsights());
+
+  useEffect(() => {
+    const nextInsights = db.getRoutineInsights();
+    setInsights(nextInsights);
+    setSuggestions(getAutomaticRecommendations({
+      history: db.getHistory(),
+      ratings: db.getRatings(),
+      savedBookIds: db.getSavedBooks().map(item => item.book_id),
+      limit: 3
+    }));
+  }, [refreshTrigger]);
+
   return (
-    <div className="text-center animate-fade-in" style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", minHeight: "70vh", padding: "20px 0", position: "relative" }}>
-      {/* Decorative Floating Book Stack SVG */}
-      <div style={{ marginBottom: "32px", width: "160px", height: "160px", color: "var(--accent-color)" }} className="flex-center floating-element">
-        <svg width="120" height="120" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" style={{ filter: "drop-shadow(0 12px 24px rgba(44, 94, 59, 0.25))" }}>
-          {/* Bottom Book */}
-          <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z" fill="var(--accent-light)" stroke="currentColor" strokeWidth="1.5" />
-          {/* Middle Book overlapping */}
-          <path d="M6 18h14v3H6.5c-.3 0-.6 0-.9-.1" />
-          {/* Opened details */}
-          <path d="M8 6h8" strokeWidth="1.2" />
-          <path d="M8 10h8" strokeWidth="1.2" />
-          <path d="M8 14h5" strokeWidth="1.2" />
-          {/* Floating leaf/sparkle for magical vibe */}
-          <path d="M18 2a3 3 0 0 0-3 3c0 2 3 5 3 5s3-3 3-5a3 3 0 0 0-3-3Z" fill="currentColor" opacity="0.85" />
-        </svg>
-      </div>
+    <div className="home-page">
+      <motion.section
+        className="home-hero glass-panel"
+        initial={{ opacity: 0, y: 24 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
+      >
+        <motion.div
+          className="hero-orbit"
+          animate={{ rotate: 360 }}
+          transition={{ duration: 28, repeat: Infinity, ease: "linear" }}
+          aria-hidden="true"
+        >
+          <Sparkles />
+        </motion.div>
+        <span className="eyebrow"><Sparkles size={15} /> Your next chapter is waiting</span>
+        <h1 className="title-large">Books for the mood you’re in.</h1>
+        <p className="subtitle-large">
+          Tap through four quick choices, or let MoodShelf learn your rhythm and choose for you.
+        </p>
+        <div className="hero-actions">
+          <motion.button whileHover={{ y: -3 }} whileTap={{ scale: 0.97 }} onClick={onFindBook} className="btn btn-primary btn-large">
+            <Compass size={20} />
+            <span>Match my mood</span>
+          </motion.button>
+          <button onClick={onViewSaved} className="btn btn-secondary btn-large">
+            <Bookmark size={18} />
+            <span>Open my shelf</span>
+          </button>
+        </div>
+        <div className="privacy-note">
+          <ShieldCheck size={15} /> Routine learning stays private on this device.
+        </div>
+      </motion.section>
 
-      <h1 className="title-large" style={{ maxWidth: "650px" }}>
-        Find a book that matches your mood.
-      </h1>
-      
-      <p className="subtitle-large">
-        Tell us how you feel and what kind of reading experience you want. We'll scour our shelf to match you with your next favorite read.
-      </p>
+      <section className="auto-picks-section glass-panel">
+        <div className="section-heading-row">
+          <div>
+            <span className="eyebrow"><Clock3 size={14} /> Reading rhythm</span>
+            <h2 className="section-title">Picked for this {insights.activePeriod}</h2>
+            <p>Automatic suggestions adapt as you explore, save, and rate books.</p>
+          </div>
+          <span className={`learning-badge confidence-${insights.confidence}`}>
+            {insights.confidence === "new" ? "Learning your taste" : `${insights.confidence} signal`}
+          </span>
+        </div>
 
-      <div style={{ display: "flex", flexDirection: "column", gap: "16px", width: "100%", maxWidth: "280px" }}>
-        <button onClick={onFindBook} className="btn btn-primary" style={{ padding: "14px 32px", fontSize: "1.1rem" }}>
-          <Compass size={20} />
-          <span>Find My Book</span>
-        </button>
-
-        <button onClick={onViewSaved} className="btn btn-secondary" style={{ padding: "12px 28px" }}>
-          <Bookmark size={18} />
-          <span>View Saved Books</span>
-        </button>
-      </div>
+        <div className="auto-picks-grid">
+          {suggestions.map((book, index) => (
+            <motion.button
+              key={book.id}
+              className="auto-pick-card"
+              onClick={() => onSelectBook(book.id)}
+              initial={{ opacity: 0, y: 18 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.1 + index * 0.08 }}
+              whileHover={{ y: -7, rotate: index === 1 ? 0.5 : -0.5 }}
+              whileTap={{ scale: 0.98 }}
+            >
+              <div className="auto-pick-cover">
+                <BookCover {...book} coverColor={book.cover_color} />
+              </div>
+              <div className="auto-pick-copy">
+                <span>{book.genre.split(" / ")[0]}</span>
+                <strong>{book.title}</strong>
+                <small>{book.author}</small>
+              </div>
+            </motion.button>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }
