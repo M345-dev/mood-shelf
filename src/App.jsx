@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from "react";
+import { AnimatePresence, motion, MotionConfig } from "motion/react";
 import Navbar from "./components/Navbar";
+import BackgroundScene from "./components/BackgroundScene";
 import Home from "./pages/Home";
 import Discover from "./pages/Discover";
 import Saved from "./pages/Saved";
@@ -13,9 +15,7 @@ export default function App() {
   const [prevPage, setPrevPage] = useState("home");
   const [selectedBookId, setSelectedBookId] = useState(null);
   const [authRedirectMode, setAuthRedirectMode] = useState("login");
-  const [theme, setTheme] = useState(() => {
-    return localStorage.getItem("moodshelf_theme") || "light";
-  });
+  const [sceneOverride, setSceneOverride] = useState(null);
   const [user, setUser] = useState(null);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
 
@@ -24,15 +24,13 @@ export default function App() {
     setUser(db.getCurrentUser());
   }, []);
 
-  // Update HTML data-theme attribute on theme change
   useEffect(() => {
-    document.documentElement.setAttribute("data-theme", theme);
-    localStorage.setItem("moodshelf_theme", theme);
-  }, [theme]);
+    document.documentElement.setAttribute("data-theme", "cinematic");
+  }, []);
 
-  const toggleTheme = () => {
-    setTheme(prev => (prev === "light" ? "dark" : "dark" === "dark" && prev === "dark" ? "light" : "light"));
-  };
+  useEffect(() => {
+    db.recordRoutineEvent("page_view", { page: currentPage });
+  }, [currentPage]);
 
   const triggerRefresh = () => {
     setRefreshTrigger(prev => prev + 1);
@@ -42,6 +40,7 @@ export default function App() {
     if (page !== "details") {
       setPrevPage(currentPage === "details" ? prevPage : currentPage);
     }
+    setSceneOverride(null);
     setCurrentPageState(page);
   };
 
@@ -62,85 +61,94 @@ export default function App() {
   const handleSelectBook = (bookId) => {
     setPrevPage(currentPage);
     setSelectedBookId(bookId);
+    setSceneOverride(null);
     setCurrentPageState("details");
   };
 
-  return (
-    <div className="app-container">
-      {/* Full-screen blurred library background image */}
-      <div className="background-image-layer"></div>
-      <div className="background-overlay-shade"></div>
-
-      {/* Cozy ambient background glows */}
-      <div className="ambient-glow glow-1"></div>
-      <div className="ambient-glow glow-2"></div>
-      <div className="ambient-glow glow-3"></div>
-
-      {/* Tactile paper grain overlay texture */}
-      <div className="paper-grain"></div>
-
-      <Navbar
-        currentPage={currentPage}
-        setCurrentPage={setCurrentPage}
-        theme={theme}
-        toggleTheme={toggleTheme}
-        user={user}
+  const renderPage = () => {
+    if (currentPage === "home") {
+      return (
+        <Home
+          onFindBook={() => setCurrentPage("discover")}
+          onViewSaved={() => setCurrentPage("saved")}
+          onSelectBook={handleSelectBook}
+          refreshTrigger={refreshTrigger}
+        />
+      );
+    }
+    if (currentPage === "discover") {
+      return (
+        <Discover
+          onSelectBook={handleSelectBook}
+          onSavedChanged={triggerRefresh}
+          onSceneChange={setSceneOverride}
+        />
+      );
+    }
+    if (currentPage === "saved") {
+      return (
+        <Saved
+          onSelectBook={handleSelectBook}
+          onFindBook={() => setCurrentPage("discover")}
+          refreshTrigger={refreshTrigger}
+        />
+      );
+    }
+    if (currentPage === "profile") {
+      return (
+        <Profile
+          user={user}
+          onLogout={handleLogout}
+          onAuthRedirect={(mode) => {
+            if (mode === "discover") {
+              setCurrentPage("discover");
+            } else {
+              setAuthRedirectMode(mode);
+              setCurrentPage("auth");
+            }
+          }}
+          refreshTrigger={refreshTrigger}
+          onProfileChanged={triggerRefresh}
+        />
+      );
+    }
+    if (currentPage === "auth") {
+      return <Auth onAuthSuccess={handleAuthSuccess} initialMode={authRedirectMode} />;
+    }
+    return (
+      <BookDetails
+        bookId={selectedBookId}
+        onBack={() => setCurrentPage(prevPage)}
+        onSavedChanged={triggerRefresh}
       />
+    );
+  };
 
-      <main className="main-content">
-        {currentPage === "home" && (
-          <Home
-            onFindBook={() => setCurrentPage("discover")}
-            onViewSaved={() => setCurrentPage("saved")}
-          />
-        )}
+  return (
+    <MotionConfig reducedMotion="user">
+      <div className="app-container">
+        <BackgroundScene scene={sceneOverride || currentPage} />
+        <div className="ambient-glow glow-1"></div>
+        <div className="ambient-glow glow-2"></div>
+        <div className="paper-grain"></div>
 
-        {currentPage === "discover" && (
-          <Discover
-            onSelectBook={handleSelectBook}
-            onSavedChanged={triggerRefresh}
-          />
-        )}
+        <Navbar currentPage={currentPage} setCurrentPage={setCurrentPage} />
 
-        {currentPage === "saved" && (
-          <Saved
-            onSelectBook={handleSelectBook}
-            onFindBook={() => setCurrentPage("discover")}
-            refreshTrigger={refreshTrigger}
-          />
-        )}
-
-        {currentPage === "profile" && (
-          <Profile
-            user={user}
-            onLogout={handleLogout}
-            onAuthRedirect={(mode) => {
-              if (mode === "discover") {
-                setCurrentPage("discover");
-              } else {
-                setAuthRedirectMode(mode);
-                setCurrentPage("auth");
-              }
-            }}
-            refreshTrigger={refreshTrigger}
-          />
-        )}
-
-        {currentPage === "auth" && (
-          <Auth
-            onAuthSuccess={handleAuthSuccess}
-            initialMode={authRedirectMode}
-          />
-        )}
-
-        {currentPage === "details" && (
-          <BookDetails
-            bookId={selectedBookId}
-            onBack={() => setCurrentPage(prevPage)}
-            onSavedChanged={triggerRefresh}
-          />
-        )}
-      </main>
-    </div>
+        <main className="main-content">
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={currentPage}
+              className="page-motion-shell"
+              initial={{ opacity: 0, y: 18, filter: "blur(8px)" }}
+              animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+              exit={{ opacity: 0, y: -12, filter: "blur(6px)" }}
+              transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
+            >
+              {renderPage()}
+            </motion.div>
+          </AnimatePresence>
+        </main>
+      </div>
+    </MotionConfig>
   );
 }

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">MoodShelf</string>
+    <string name="title_activity_main">MoodShelf</string>
+    <string name="package_name">com.moodshelf.app</string>
+    <string name="custom_url_scheme">com.moodshelf.app</string>
+</resources>

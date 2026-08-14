@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { ChevronLeft, Bookmark, BookmarkCheck, Star, Heart, HelpCircle } from "lucide-react";
+import { ChevronLeft, Bookmark, BookmarkCheck, Heart } from "lucide-react";
 import { db } from "../utils/db";
 import BookCover from "../components/BookCover";
 import { books } from "../data/books";
@@ -16,6 +16,7 @@ export default function BookDetails({ bookId, onBack, onSavedChanged }) {
       setBook(match);
       setIsSaved(db.isBookSaved(match.id));
       setRating(db.getBookRating(match.id));
+      db.recordRoutineEvent("book_open", { book_id: match.id });
     }
   }, [bookId]);
 
@@ -66,7 +67,7 @@ export default function BookDetails({ bookId, onBack, onSavedChanged }) {
         <span>Back to previous screen</span>
       </button>
 
-      <div className="details-container">
+      <div className="details-container glass-panel">
         <div className="details-cover-column">
           <BookCover
             title={book.title}
@@ -169,7 +170,7 @@ export default function BookDetails({ bookId, onBack, onSavedChanged }) {
             </div>
             {rating && (
               <p style={{ fontSize: "0.8rem", color: "var(--text-tertiary)", marginTop: "10px", fontStyle: "italic" }}>
-                Thank you! Your feedback is securely stored to help tailor future recommendations.
+                Thank you! Your feedback is stored in this browser and will shape future recommendations.
               </p>
             )}
           </div>
